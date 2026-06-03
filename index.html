@@ -1,0 +1,676 @@
+<<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RH Master - Controle de Ponto & Dashboard</title>
+    
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22RH%20Master%22%2C%22short_name%22%3A%22RH%20Master%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f3f4f6%22%2C%22theme_color%22%3A%22%232563eb%22%7D">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans antialiased">
+
+    <div class="flex h-screen overflow-hidden">
+        
+        <div class="w-64 bg-slate-900 text-white flex flex-col justify-between hidden md:flex">
+            <div class="p-5">
+                <h1 class="text-2xl font-bold tracking-wider flex items-center gap-2 text-blue-400">
+                    <i data-lucide="shield-check"></i> RH Master
+                </h1>
+                <nav class="mt-10 space-y-2">
+                    <button onclick="switchTab('dashboard')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-blue-600 text-white font-medium transition cursor-pointer">
+                        <i data-lucide="layout-dashboard"></i> Dashboard
+                    </button>
+                    <button onclick="switchTab('funcionarios')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+                        <i data-lucide="users"></i> Gerenciar Funcionários
+                    </button>
+                    <button onclick="switchTab('ponto')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+                        <i data-lucide="clock"></i> Controle de Ponto
+                    </button>
+                    <button onclick="switchTab('faltas')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+                        <i data-lucide="calendar-off"></i> Faltas e Ocorrências
+                    </button>
+                    <button onclick="switchTab('relatorios')" class="tab-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+                        <i data-lucide="file-bar-chart"></i> Relatório Mensal
+                    </button>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-slate-800">
+                <button id="installPwa" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg hidden flex items-center justify-center gap-2 text-sm cursor-pointer">
+                    <i data-lucide="download"></i> Instalar App (PWA)
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col overflow-y-auto">
+            
+            <header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-4 w-1/3">
+                    <div class="relative w-full">
+                        <i data-lucide="search" class="absolute left-3 top-2.5 text-gray-400 w-5 h-5"></i>
+                        <input type="text" id="globalSearch" oninput="filtrarGeral()" placeholder="Pesquisa rápida por nome..." class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
+                    <i data-lucide="calendar" class="w-4 h-4 text-blue-500"></i>
+                    <span id="txtDataAtual"></span>
+                </div>
+            </header>
+
+            <main class="p-6 max-w-7xl w-full mx-auto space-y-6">
+
+                <section id="tab-dashboard" class="tab-content space-y-6">
+                    <h2 class="text-2xl font-bold text-gray-800">Dashboard de Visão Geral</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Total de Funcionários</p>
+                                <p id="dashTotalFunc" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+                            </div>
+                            <div class="p-3 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="users"></i></div>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Pontos Batidos (Hoje)</p>
+                                <p id="dashPontosHoje" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+                            </div>
+                            <div class="p-3 bg-green-50 text-green-600 rounded-lg"><i data-lucide="check-circle"></i></div>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Faltas Lançadas</p>
+                                <p id="dashFaltas" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+                            </div>
+                            <div class="p-3 bg-red-50 text-red-600 rounded-lg"><i data-lucide="user-x"></i></div>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-500 font-medium">Atestados Médicos</p>
+                                <p id="dashAtestados" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+                            </div>
+                            <div class="p-3 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="file-text"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-semibold mb-4 text-gray-800">Status Operacional dos Funcionários</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-gray-600">
+                                <thead class="bg-gray-50 text-gray-700 uppercase text-xs tracking-wider">
+                                    <tr>
+                                        <th class="p-3">Funcionário</th>
+                                        <th class="p-3">Cargo / Setor</th>
+                                        <th class="p-3">Último Registro</th>
+                                        <th class="p-3">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="listaDashboard"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="tab-funcionarios" class="tab-content hidden space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h2 class="text-xl font-bold text-gray-800 mb-4">Cadastrar Novo Funcionário</h2>
+                        <form id="formFuncionario" onsubmit="cadastrarFuncionario(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nome Completo</label>
+                                <input type="text" id="funcNome" required placeholder="Ex: João Silva" class="w-full border border-gray-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Cargo</label>
+                                <input type="text" id="funcCargo" required placeholder="Ex: Assistente" class="w-full border border-gray-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Setor / Departamento</label>
+                                <input type="text" id="funcSetor" required placeholder="Ex: Financeiro" class="w-full border border-gray-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer h-[42px]">
+                                <i data-lucide="user-plus" class="w-5 h-5"></i> Salvar Cadastro
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="cardsFuncionarios"></div>
+                </section>
+
+                <section id="tab-ponto" class="tab-content hidden space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Bater / Registrar Ponto</h2>
+                        <form id="formPonto" onsubmit="salvarPonto(event)" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Funcionário</label>
+                                <select id="pontoFuncionario" required class="w-full border border-gray-200 rounded-lg p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">Cadastre um funcionário primeiro</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Data</label>
+                                <input type="date" id="pontoData" required class="w-full border border-gray-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Horário</label>
+                                <input type="time" id="pontoHora" required class="w-full border border-gray-200 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de Registro</label>
+                                <select id="pontoTipo" required class="w-full border border-gray-200 rounded-lg p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="Entrada">Entrada</option>
+                                    <option value="Intervalo Saída">Intervalo Saída</option>
+                                    <option value="Intervalo Retorno">Intervalo Retorno</option>
+                                    <option value="Saída">Saída</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer h-[42px]">
+                                <i data-lucide="plus-circle" class="w-5 h-5"></i> Registrar Ponto
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-semibold mb-4 text-gray-800">Histórico de Pontos</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-gray-600">
+                                <thead class="bg-gray-50 text-gray-700 uppercase text-xs">
+                                    <tr>
+                                        <th class="p-3">Funcionário</th>
+                                        <th class="p-3">Data</th>
+                                        <th class="p-3">Hora</th>
+                                        <th class="p-3">Tipo</th>
+                                        <th class="p-3">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaPontos"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="tab-faltas" class="tab-content hidden space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h2 class="text-2xl font-bold text-gray-800 mb-4">Lançamento de Justificativas e Ausências</h2>
+                        <form id="formFalta" onsubmit="salvarOcorrencia(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Funcionário</label>
+                                <select id="faltaFuncionario" required class="w-full border border-gray-200 rounded-lg p-2 bg-white outline-none">
+                                    <option value="">Cadastre um funcionário primeiro</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Data da Ocorrência</label>
+                                <input type="date" id="faltaData" required class="w-full border border-gray-200 rounded-lg p-2 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Justificativa / Tipo</label>
+                                <select id="faltaTipo" required class="w-full border border-gray-200 rounded-lg p-2 bg-white outline-none">
+                                    <option value="Falta">Falta</option>
+                                    <option value="Atestado Médico">Atestado Médico</option>
+                                    <option value="Domingo">Domingo</option>
+                                    <option value="Feriado">Feriado</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer h-[42px]">
+                                <i data-lucide="alert-circle" class="w-5 h-5"></i> Registrar Lançamento
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-semibold mb-4 text-gray-800">Histórico de Ocorrências e Justificativas</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm text-gray-600">
+                                <thead class="bg-gray-50 text-gray-700 uppercase text-xs">
+                                    <tr>
+                                        <th class="p-3">Funcionário</th>
+                                        <th class="p-3">Data</th>
+                                        <th class="p-3">Justificativa</th>
+                                        <th class="p-3">Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelaOcorrencias"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="tab-relatorios" class="tab-content hidden space-y-6">
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-800">Relatórios de Fechamento</h2>
+                            <p class="text-sm text-gray-500">Dados consolidados mensais prontos para exportação.</p>
+                        </div>
+                        <div class="flex gap-2 w-full md:w-auto">
+                            <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium py-2 px-4 rounded-lg flex items-center gap-2 transition cursor-pointer">
+                                <i class="w-4 h-4" data-lucide="file-spreadsheet"></i> Exportar Excel
+                            </button>
+                            <button onclick="exportarPDF()" class="bg-red-600 hover:bg-red-700 text-white text-sm font-medium py-2 px-4 rounded-lg flex items-center gap-2 transition cursor-pointer">
+                                <i class="w-4 h-4" data-lucide="file-text"></i> Exportar PDF Completo
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <h3 class="text-lg font-semibold mb-4 text-gray-800">Resumo Gerencial do Mês</h3>
+                        <div class="overflow-x-auto">
+                            <table id="tabelaRelatorioFinal" class="w-full text-left text-sm text-gray-600">
+                                <thead class="bg-slate-100 text-slate-800 uppercase text-xs tracking-wider">
+                                    <tr>
+                                        <th class="p-4 font-bold">Colaborador</th>
+                                        <th class="p-4 font-bold">Dias Trab.</th>
+                                        <th class="p-4 font-bold">Total Batidas</th>
+                                        <th class="p-4 font-bold">Faltas</th>
+                                        <th class="p-4 font-bold">Atestados</th>
+                                        <th class="p-4 font-bold">Domingos/Feriados</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="corpoRelatorio"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // Banco de Dados Local Completo e Dinâmico
+        let funcionarios = JSON.parse(localStorage.getItem('rh_funcionarios')) || [];
+        let pontos = JSON.parse(localStorage.getItem('rh_pontos')) || [];
+        let ocorrencias = JSON.parse(localStorage.getItem('rh_ocorrencias')) || [];
+
+        document.addEventListener("DOMContentLoaded", () => {
+            lucide.createIcons();
+            definirValoresPadraoFormularios();
+            atualizarVisaoGeral();
+        });
+
+        function definirValoresPadraoFormularios() {
+            const hoje = new Date().toISOString().split('T')[0];
+            const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false });
+            
+            document.getElementById('pontoData').value = hoje;
+            document.getElementById('pontoHora').value = agora;
+            document.getElementById('faltaData').value = hoje;
+            document.getElementById('txtDataAtual').innerText = new Date().toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('text-slate-400', 'hover:bg-slate-800');
+            });
+            event.currentTarget.classList.add('bg-blue-600', 'text-white');
+            event.currentTarget.classList.remove('text-slate-400', 'hover:bg-slate-800');
+            
+            atualizarVisaoGeral();
+        }
+
+        // NOVO: Cadastrar Funcionário de Forma Dinâmica
+        function cadastrarFuncionario(e) {
+            e.preventDefault();
+            const nome = document.getElementById('funcNome').value.trim();
+            const cargo = document.getElementById('funcCargo').value.trim();
+            const setor = document.getElementById('funcSetor').value.trim();
+            const matricula = "MAT-" + Math.floor(1000 + Math.random() * 9000);
+
+            funcionarios.push({ id: Date.now(), nome, cargo, setor, matricula });
+            localStorage.setItem('rh_funcionarios', JSON.stringify(funcionarios));
+
+            document.getElementById('formFuncionario').reset();
+            atualizarVisaoGeral();
+        }
+
+        // NOVO: Excluir Funcionário
+        function deletarFuncionario(id) {
+            if(confirm("Tem certeza que deseja remover este funcionário? Isso não apagará o histórico já salvo de pontos.")) {
+                funcionarios = funcionarios.filter(f => f.id !== id);
+                localStorage.setItem('rh_funcionarios', JSON.stringify(funcionarios));
+                atualizarVisaoGeral();
+            }
+        }
+
+        function popularSelects() {
+            const selectPonto = document.getElementById('pontoFuncionario');
+            const selectFalta = document.getElementById('faltaFuncionario');
+
+            if(funcionarios.length === 0) {
+                const opt = '<option value="">Cadastre um funcionário primeiro</option>';
+                selectPonto.innerHTML = opt;
+                selectFalta.innerHTML = opt;
+                return;
+            }
+
+            const options = funcionarios.map(f => `<option value="${f.nome}">${f.nome}</option>`).join('');
+            selectPonto.innerHTML = options;
+            selectFalta.innerHTML = options;
+        }
+
+        function salvarPonto(e) {
+            e.preventDefault();
+            const func = document.getElementById('pontoFuncionario').value;
+            if(!func) return alert("Selecione um funcionário válido!");
+            
+            const data = document.getElementById('pontoData').value;
+            const hora = document.getElementById('pontoHora').value;
+            const tipo = document.getElementById('pontoTipo').value;
+
+            pontos.unshift({ id: Date.now(), funcionario: func, data, hora, tipo });
+            localStorage.setItem('rh_pontos', JSON.stringify(pontos));
+            
+            document.getElementById('formPonto').reset();
+            definirValoresPadraoFormularios();
+            atualizarVisaoGeral();
+        }
+
+        function deletarPonto(id) {
+            pontos = pontos.filter(p => p.id !== id);
+            localStorage.setItem('rh_pontos', JSON.stringify(pontos));
+            atualizarVisaoGeral();
+        }
+
+        function salvarOcorrencia(e) {
+            e.preventDefault();
+            const func = document.getElementById('faltaFuncionario').value;
+            if(!func) return alert("Selecione um funcionário válido!");
+
+            const data = document.getElementById('faltaData').value;
+            const tipo = document.getElementById('faltaTipo').value;
+
+            ocorrencias.unshift({ id: Date.now(), funcionario: func, data, tipo });
+            localStorage.setItem('rh_ocorrencias', JSON.stringify(ocorrencias));
+
+            document.getElementById('formFalta').reset();
+            definirValoresPadraoFormularios();
+            atualizarVisaoGeral();
+        }
+
+        function deletarOcorrencia(id) {
+            ocorrencias = ocorrencias.filter(o => o.id !== id);
+            localStorage.setItem('rh_ocorrencias', JSON.stringify(ocorrencias));
+            atualizarVisaoGeral();
+        }
+
+        function atualizarVisaoGeral() {
+            const hoje = new Date().toISOString().split('T')[0];
+            
+            const pontosHoje = pontos.filter(p => p.data === hoje).length;
+            const totalFaltas = ocorrencias.filter(o => o.tipo === 'Falta').length;
+            const totalAtestados = ocorrencias.filter(o => o.tipo === 'Atestado Médico').length;
+
+            document.getElementById('dashTotalFunc').innerText = funcionarios.length;
+            document.getElementById('dashPontosHoje').innerText = pontosHoje;
+            document.getElementById('dashFaltas').innerText = totalFaltas;
+            document.getElementById('dashAtestados').innerText = totalAtestados;
+
+            popularSelects();
+
+            // Renderizar Cards na aba de Funcionários
+            const containerCards = document.getElementById('cardsFuncionarios');
+            if(funcionarios.length === 0) {
+                containerCards.innerHTML = '<p class="text-gray-400 col-span-3 text-center py-8">Nenhum funcionário cadastrado no sistema ainda.</p>';
+            } else {
+                containerCards.innerHTML = funcionarios.map(f => `
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <span class="text-xs bg-blue-50 text-blue-600 px-2.5 py-1 rounded-full font-semibold uppercase tracking-wider">${f.setor}</span>
+                                <h3 class="text-lg font-bold text-gray-800 mt-2">${f.nome}</h3>
+                                <p class="text-sm text-gray-500">${f.cargo}</p>
+                            </div>
+                            <button onclick="deletarFuncionario(${f.id})" class="text-gray-400 hover:text-red-500 transition cursor-pointer">
+                                <i data-lucide="user-x" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                        <div class="mt-6 pt-4 border-t border-gray-50 flex justify-between text-xs text-gray-400">
+                            <span>Matrícula: <strong class="text-gray-600">${f.matricula}</strong></span>
+                            <span class="text-emerald-500 font-medium">Ativo</span>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Renderizar status na tabela do Dashboard
+            const listaDash = document.getElementById('listaDashboard');
+            listaDash.innerHTML = funcionarios.map(f => {
+                const registrosDoFunc = pontos.filter(p => p.funcionario === f.nome);
+                const ultimoReg = registrosDoFunc.length > 0 ? `${registrosDoFunc[0].tipo} às ${registrosDoFunc[0].hora} (${formatarData(registrosDoFunc[0].data)})` : "Sem registros";
+                
+                return `
+                    <tr class="border-b border-gray-100 hover:bg-gray-50 transition">
+                        <td class="p-3 font-semibold text-gray-800">${f.nome}</td>
+                        <td class="p-3 text-xs text-gray-500">${f.cargo} <span class="block text-[10px] text-gray-400">${f.setor}</span></td>
+                        <td class="p-3 text-sm">${ultimoReg}</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 text-xs rounded-full ${registrosDoFunc.length > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                                ${registrosDoFunc.length > 0 ? 'Presente' : 'Não Registrado'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Tabela de Pontos
+            const tabelaPontosBody = document.getElementById('tabelaPontos');
+            tabelaPontosBody.innerHTML = pontos.map(p => `
+                <tr class="border-b border-gray-100 text-sm">
+                    <td class="p-3 font-medium text-gray-700">${p.funcionario}</td>
+                    <td class="p-3">${formatarData(p.data)}</td>
+                    <td class="p-3 font-mono">${p.hora}</td>
+                    <td class="p-3"><span class="bg-gray-100 text-gray-800 text-xs font-semibold px-2 py-0.5 rounded">${p.tipo}</span></td>
+                    <td class="p-3">
+                        <button onclick="deletarPonto(${p.id})" class="text-red-500 hover:text-red-700 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Tabela de Ocorrências
+            const tabelaOcorrenciasBody = document.getElementById('tabelaOcorrencias');
+            tabelaOcorrenciasBody.innerHTML = ocorrencias.map(o => `
+                <tr class="border-b border-gray-100 text-sm">
+                    <td class="p-3 font-medium text-gray-700">${o.funcionario}</td>
+                    <td class="p-3">${formatarData(o.data)}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 text-xs rounded-full font-semibold ${
+                            o.tipo === 'Atestado Médico' ? 'bg-amber-50 text-amber-700' : 
+                            o.tipo === 'Falta' ? 'bg-red-50 text-red-700' : 'bg-blue-50 text-blue-700'
+                        }">
+                            ${o.tipo}
+                        </span>
+                    </td>
+                    <td class="p-3">
+                        <button onclick="deletarOcorrencia(${o.id})" class="text-red-500 hover:text-red-700 cursor-pointer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Tabela do Relatório Mensal Unificado
+            const corpoRelatorio = document.getElementById('corpoRelatorio');
+            corpoRelatorio.innerHTML = funcionarios.map(f => {
+                const totalPontos = pontos.filter(p => p.funcionario === f.nome).length;
+                const diasTrabalhados = [...new Set(pontos.filter(p => p.funcionario === f.nome).map(p => p.data))].length;
+                const faltas = ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Falta').length;
+                const atestados = ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Atestado Médico').length;
+                const domFeriados = ocorrencias.filter(o => o.funcionario === f.nome && (o.tipo === 'Domingo' || o.tipo === 'Feriado')).length;
+
+                return `
+                    <tr class="border-b border-gray-100 text-sm hover:bg-gray-50">
+                        <td class="p-4 font-semibold text-gray-800">${f.nome}</td>
+                        <td class="p-4 font-medium text-blue-600">${diasTrabalhados} dias</td>
+                        <td class="p-4">${totalPontos} batidas</td>
+                        <td class="p-4 text-red-600 font-medium">${faltas}</td>
+                        <td class="p-4 text-amber-600 font-medium">${atestados}</td>
+                        <td class="p-4 text-slate-600 font-medium">${domFeriados}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function filtrarGeral() {
+            const query = document.getElementById('globalSearch').value.toLowerCase();
+            const tabelas = ['listaDashboard', 'tabelaPontos', 'tabelaOcorrencias', 'corpoRelatorio'];
+            tabelas.forEach(id => {
+                const linhas = document.getElementById(id).getElementsByTagName('tr');
+                for (let i = 0; i < linhas.length; i++) {
+                    const textoLinha = linhas[i].textContent.toLowerCase();
+                    linhas[i].style.display = textoLinha.includes(query) ? "" : "none";
+                }
+            });
+        }
+
+        function formatarData(dataEUA) {
+            if(!dataEUA) return "";
+            const partes = dataEUA.split('-');
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        // EXPORTAÇÃO EXCEL
+        function exportarExcel() {
+            const wb = XLSX.utils.book_new();
+            
+            const dadosRelatorio = funcionarios.map(f => ({
+                "Funcionário": f.nome,
+                "Dias Trabalhados": [...new Set(pontos.filter(p => p.funcionario === f.nome).map(p => p.data))].length,
+                "Total de Registros": pontos.filter(p => p.funcionario === f.nome).length,
+                "Faltas": ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Falta').length,
+                "Atestados": ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Atestado Médico').length,
+                "Domingos e Feriados": ocorrencias.filter(o => o.funcionario === f.nome && (o.tipo === 'Domingo' || o.tipo === 'Feriado')).length
+            }));
+            const ws1 = XLSX.utils.json_to_sheet(dadosRelatorio);
+            XLSX.utils.book_append_sheet(wb, ws1, "Resumo Mensal");
+
+            const dadosPontos = pontos.map(p => ({ "Funcionário": p.funcionario, "Data": formatarData(p.data), "Hora": p.hora, "Tipo": p.tipo }));
+            const ws2 = XLSX.utils.json_to_sheet(dadosPontos);
+            XLSX.utils.book_append_sheet(wb, ws2, "Log de Pontos");
+
+            XLSX.writeFile(wb, "Relatorio_Mensal_Frequencia.xlsx");
+        }
+
+        // EXPORTAÇÃO PDF COMPLETO
+        function exportarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const dataAtualStr = new Date().toLocaleDateString('pt-BR');
+            
+            doc.setFont("Helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("RELATÓRIO CONSOLIDADO DE FREQUÊNCIA", 14, 15);
+            doc.setFontSize(10);
+            doc.setFont("Helvetica", "normal");
+            doc.text(`Empresa: RH Master  |  Data de Emissão: ${dataAtualStr}`, 14, 22);
+            doc.setLineWidth(0.5);
+            doc.line(14, 25, 196, 25);
+
+            doc.setFontSize(12);
+            doc.setFont("Helvetica", "bold");
+            doc.text("1. Resumo Gerencial Mensal", 14, 34);
+
+            const colunasResumo = ["Colaborador", "Dias Trab.", "Total Batidas", "Faltas", "Atestados", "Dom./Feriados"];
+            const linhasResumo = funcionarios.map(f => [
+                f.nome,
+                [...new Set(pontos.filter(p => p.funcionario === f.nome).map(p => p.data))].length + " dias",
+                pontos.filter(p => p.funcionario === f.nome).length,
+                ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Falta').length,
+                ocorrencias.filter(o => o.funcionario === f.nome && o.tipo === 'Atestado Médico').length,
+                ocorrencias.filter(o => o.funcionario === f.nome && (o.tipo === 'Domingo' || o.tipo === 'Feriado')).length
+            ]);
+
+            doc.autoTable({
+                startY: 38,
+                head: [colunasResumo],
+                body: linhasResumo.length > 0 ? linhasResumo : [["Nenhum funcionário cadastrado", "-", "-", "-", "-", "-"]],
+                theme: 'striped',
+                headStyles: { fillColor: [37, 99, 235] }
+            });
+
+            let proximaY = doc.lastAutoTable.finalY + 12;
+            doc.setFontSize(12);
+            doc.setFont("Helvetica", "bold");
+            doc.text("2. Histórico Detalhado de Pontos", 14, proximaY);
+
+            const colunasPontos = ["Funcionário", "Data", "Horário", "Tipo de Registro"];
+            const linhasPontos = pontos.map(p => [
+                p.funcionario,
+                formatarData(p.data),
+                p.hora,
+                p.tipo
+            ]);
+
+            doc.autoTable({
+                startY: proximaY + 4,
+                head: [colunasPontos],
+                body: linhasPontos.length > 0 ? linhasPontos : [["Nenhum registro de ponto encontrado", "-", "-", "-"]],
+                theme: 'grid',
+                headStyles: { fillColor: [71, 85, 105] }
+            });
+
+            proximaY = doc.lastAutoTable.finalY + 12;
+            if (proximaY > 250) { doc.addPage(); proximaY = 20; }
+            
+            doc.setFontSize(12);
+            doc.setFont("Helvetica", "bold");
+            doc.text("3. Histórico de Justificativas (Faltas, Atestados, Domingos e Feriados)", 14, proximaY);
+
+            const colunasOco = ["Funcionário", "Data da Ocorrência", "Justificativa Lançada"];
+            const linhasOco = ocorrencias.map(o => [
+                o.funcionario,
+                formatarData(o.data),
+                o.tipo
+            ]);
+
+            doc.autoTable({
+                startY: proximaY + 4,
+                head: [colunasOco],
+                body: linhasOco.length > 0 ? linhasOco : [["Nenhuma ocorrência registrada", "-", "-"]],
+                theme: 'grid',
+                headStyles: { fillColor: [220, 38, 38] }
+            });
+
+            doc.save(`Relatorio_Frequencia_RH_${dataAtualStr.replace(/\//g, '-')}.pdf`);
+        }
+
+        // SUPORTE PWA INSTALÁVEL
+        let deferredPrompt;
+        const btnInstalar = document.getElementById('installPwa');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            btnInstalar.classList.remove('hidden');
+        });
+
+        btnInstalar.addEventListener('click', async () => {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                if (outcome === 'accepted') { btnInstalar.classList.add('hidden'); }
+                deferredPrompt = null;
+            }
+        });
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                const swContent = `
+                    self.addEventListener('install', (e) => self.skipWaiting());
+                    self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request).catch(() => new Response("Offline"))));
+                `;
+                const blob = new Blob([swContent], { type: 'application/javascript' });
+                const workerUrl = URL.createObjectURL(blob);
+                navigator.serviceWorker.register(workerUrl).catch(err => console.log("Erro SW:", err));
+            });
+        }
+    </script>
+</body>
+</html>
